@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>So'z Zanjiri</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .game {
+    background: #fff;
+    border-radius: 20px;
+    padding: 30px;
+    width: 100%;
+    max-width: 500px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+  }
+  h1 {
+    text-align: center;
+    color: #1e3c72;
+    margin-bottom: 20px;
+    font-size: 26px;
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: #f0f4ff;
+    border-radius: 12px;
+    padding: 12px;
+    flex: 1;
+    margin: 0 5px;
+    text-align: center;
+  }
+  .stat-label { font-size: 12px; color: #666; }
+  .stat-value { font-size: 22px; font-weight: bold; color: #1e3c72; }
+  .timer-bar {
+    height: 8px;
+    background: #e0e0e0;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .timer-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #4caf50, #8bc34a);
+    transition: width 0.1s linear;
+  }
+  .timer-fill.danger { background: linear-gradient(90deg, #f44336, #ff9800); }
+  .current-word {
+    text-align: center;
+    font-size: 32px;
+    font-weight: bold;
+    color: #2a5298;
+    margin: 20px 0;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .current-word span { color: #f44336; }
+  input {
+    width: 100%;
+    padding: 15px;
+    font-size: 18px;
+    border: 2px solid #ddd;
+    border-radius: 12px;
+    outline: none;
+    text-transform: uppercase;
+  }
+  input:focus { border-color: #2a5298; }
+  button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 12px;
+    font-size: 18px;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .message {
+    text-align: center;
+    margin-top: 15px;
+    font-size: 16px;
+    font-weight: bold;
+    min-height: 24px;
+  }
+  .message.error { color: #f44336; }
+  .message.success { color: #4caf50; }
+  .history {
+    margin-top: 20px;
+    max-height: 120px;
+    overflow-y: auto;
+    background: #f9f9f9;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .history-item {
+    display: inline-block;
+    background: #e3f2fd;
+    color: #1e3c72;
+    padding: 4px 10px;
+    border-radius: 20px;
+    margin: 3px;
+    font-size: 13px;
+  }
+  .game-over {
+    text-align: center;
+    padding: 20px;
+  }
+  .game-over h2 { color: #f44336; margin-bottom: 15px; }
+  .game-over p { font-size: 18px; margin: 8px 0; color: #333; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <h1>🔗 So'z Zanjiri</h1>
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Ball</div>
+      <div class="stat-value" id="score">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Vaqt</div>
+      <div class="stat-value" id="timer">10</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Seriya</div>
+      <div class="stat-value" id="streak">0</div>
+    </div>
+  </div>
+  <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+  <div class="current-word" id="currentWord">OLMA</div>
+  <input type="text" id="wordInput" placeholder="So'z yozing..." autocomplete="off">
+  <button id="submitBtn">Tekshirish</button>
+  <div class="message" id="message"></div>
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+// O'yin so'zlar bazasi (kengaytirish mumkin)
+const WORDS = new Set([
+  "olma","ariq","qalam","mushuk","kitob","bola","arava","anor","raketa","atlas",
+  "salom","maktab","baliq","quduq","daraxt","tosh","shahar","radio","oqshom","muz",
+  "zira","anor","rukun","non","narx","xalq","qozi","ilon","nok","kema","ariq",
+  "qush","sham","mashina","alma","ari","istak","kalla","ariq","qand","dunyo",
+  "oila","ariq","quyosh","shirin","nur","rang","gul","lola","ariq","qahva",
+  "havo","olim","mola","ariq","qish","shamol","laylak","kaklik","ariq","qalam",
+  "mosh","shol","lok","kino","olma","ariq","qon","nok","karton","non","nay",
+  "yoz","zilol","lola","ariq","quduq","qish","shahar","rivoj","jarroh","havo",
+  "olma","ariq","qum","muz","zanjir","rang","gul","lola","ariq","quyon","nur",
+  "radar","rost","tut","tarvuz","zira","anor","ariq","qalam","maktab","bina",
+  "ariq","qoshiq","quloq","qalam","mushuk","kitob","bola","arava","anor","raketa"
+]);
+
+let score = 0;
+let streak = 0;
+let timeLeft = 10;
+let currentWord = "OLMA";
+let usedWords = new Set(["OLMA"]);
+let timerInterval = null;
+let gameActive = true;
+let maxTime = 10;
+
+const $ = id => document.getElementById(id);
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = maxTime;
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateTimerUI();
+      endGame("⏰ Vaqt tugadi!");
+    } else {
+      updateTimerUI();
+    }
+  }, 100);
+}
+
+function updateTimerUI() {
+  $("timer").textContent = Math.ceil(timeLeft);
+  const pct = (timeLeft / maxTime) * 100;
+  const fill = $("timerFill");
+  fill.style.width = pct + "%";
+  fill.classList.toggle("danger", timeLeft <= 3);
+}
+
+function setWord(word) {
+  currentWord = word.toUpperCase();
+  const lastChar = currentWord.slice(-1);
+  $("currentWord").innerHTML =
+    currentWord.slice(0, -1) + `<span>${lastChar}</span>`;
+}
+
+function addHistory(word) {
+  const el = document.createElement("span");
+  el.className = "history-item";
+  el.textContent = word;
+  $("history").appendChild(el);
+  $("history").scrollTop = $("history").scrollHeight;
+}
+
+function showMessage(text, type) {
+  const m = $("message");
+  m.textContent = text;
+  m.className = "message " + type;
+}
+
+function submitWord() {
+  if (!gameActive) return;
+  const input = $("wordInput");
+  const word = input.value.trim().toUpperCase();
+
+  if (word.length < 2) {
+    showMessage("Kamida 2 harf kiriting!", "error");
+    return;
+  }
+  if (!WORDS.has(word.toLowerCase())) {
+    showMessage("❌ Bu so'z bazada yo'q!", "error");
+    return;
+  }
+  if (usedWords.has(word)) {
+    showMessage("❌ Bu so'z ishlatilgan!", "error");
+    return;
+  }
+  const lastChar = currentWord.slice(-1);
+  if (word[0] !== lastChar) {
+    showMessage(`❌ So'z "${lastChar}" harfi bilan boshlanishi kerak!`, "error");
+    return;
+  }
+
+  // To'g'ri!
+  usedWords.add(word);
+  score += 10;
+  streak++;
+  if (streak >= 3) score += 20;
+
+  // Vaqtni qisqartirish (har 5 so'zda)
+  if (usedWords.size % 5 === 0 && maxTime > 4) {
+    maxTime--;
+  }
+
+  $("score").textContent = score;
+  $("streak").textContent = streak;
+  addHistory(word);
+  setWord(word);
+  input.value = "";
+  showMessage("✅ To'g'ri!", "success");
+  startTimer();
+  input.focus();
+}
+
+function endGame(reason) {
+  gameActive = false;
+  clearInterval(timerInterval);
+  $("game").innerHTML = `
+    <div class="game-over">
+      <h2>${reason}</h2>
+      <p>🏆 Ball: <b>${score}</b></p>
+      <p>📚 Ishlatilgan so'zlar: <b>${usedWords.size}</b></p>
+      <button onclick="location.reload()">🔄 Qayta o'ynash</button>
+    </div>
+  `;
+}
+
+$("submitBtn").addEventListener("click", submitWord);
+$("wordInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") submitWord();
+});
+
+// Boshlash
+setWord(currentWord);
+addHistory(currentWord);
+startTimer();
+$("wordInput").focus();
+</script>
+</body>
+</html>
